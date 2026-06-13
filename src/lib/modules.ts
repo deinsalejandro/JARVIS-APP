@@ -12,6 +12,7 @@ import {
   Building2,
   Workflow,
   Bot,
+  ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -108,6 +109,13 @@ export const MODULES: ModuleDef[] = [
     description: "Workflows entre módulos e integraciones externas.",
     icon: Workflow,
     inspiredBy: "n8n",
+  },
+  {
+    slug: "administracion",
+    label: "Administración",
+    description: "Usuarios, roles, integraciones y configuración de la organización.",
+    icon: ShieldCheck,
+    inspiredBy: "Workspace admin",
   },
   {
     slug: "jarvis",

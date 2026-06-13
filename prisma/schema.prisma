@@ -37,6 +37,9 @@ model Organization {
   locations   Location[]
   workflows   Workflow[]
   threads     AssistantThread[]
+  suppliers   Supplier[]
+  processes   Process[]
+  integrations Integration[]
 }
 
 model User {
@@ -340,6 +343,44 @@ model AutomationRun {
   workflowId String
   workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
+}
+
+// ===================== Operaciones =====================
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  contact   String?
+  email     String?
+  category  String?
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Process {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  status      String   @default("active") // active | draft | archived
+  owner       String?
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+// ===================== Integraciones / Administración =====================
+
+model Integration {
+  id        String   @id @default(cuid())
+  provider  String   // slack | clickup | google | microsoft | canva
+  status    String   @default("disconnected") // connected | disconnected
+  config    String?  // JSON con metadatos no sensibles
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, provider])
 }
 
 // ===================== Asistente JARVIS =====================

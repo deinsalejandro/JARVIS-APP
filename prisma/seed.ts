@@ -87,6 +87,36 @@ async function main() {
     ],
   });
 
+  // Administración: usuario propietario + membresía
+  const owner = await prisma.user.upsert({
+    where: { email: "admin@miempresa.com" },
+    update: {},
+    create: { email: "admin@miempresa.com", name: "Administrador" },
+  });
+  await prisma.membership.upsert({
+    where: { orgId_userId: { orgId: org.id, userId: owner.id } },
+    update: {},
+    create: { orgId: org.id, userId: owner.id, role: "owner" },
+  });
+
+  // Operaciones
+  await prisma.supplier.create({
+    data: { name: "Logística Express", contact: "Pedro", email: "ventas@logex.com", category: "Logística", orgId: org.id },
+  });
+  await prisma.process.create({
+    data: { name: "Onboarding de cliente", description: "Pasos para dar de alta un nuevo cliente.", owner: "Operaciones", orgId: org.id },
+  });
+
+  // Automatización de ejemplo
+  await prisma.workflow.create({
+    data: {
+      name: "Notificar nuevos negocios",
+      trigger: JSON.stringify({ module: "ventas", event: "created" }),
+      actions: JSON.stringify([{ type: "notify" }]),
+      orgId: org.id,
+    },
+  });
+
   console.log("✅ Datos de ejemplo cargados para la organización:", org.name);
 }
 

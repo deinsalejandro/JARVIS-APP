@@ -81,6 +81,49 @@ export const TOOL_DEFS: Anthropic.Tool[] = [
     description: "Lista las salas de coworking disponibles para reservar.",
     input_schema: { type: "object", properties: {} },
   },
+  {
+    name: "list_deals",
+    description: "Lista los negocios (deals) del pipeline de ventas.",
+    input_schema: { type: "object", properties: {} },
+  },
+  {
+    name: "create_campaign",
+    description: "Crea una campaña de marketing.",
+    input_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" },
+        channel: { type: "string", enum: ["email", "ads", "social", "event"] },
+        budget: { type: "number" },
+      },
+      required: ["name"],
+    },
+  },
+  {
+    name: "create_employee",
+    description: "Da de alta un empleado en Recursos Humanos.",
+    input_schema: {
+      type: "object",
+      properties: {
+        fullName: { type: "string" },
+        position: { type: "string" },
+        email: { type: "string" },
+      },
+      required: ["fullName"],
+    },
+  },
+  {
+    name: "create_invoice",
+    description: "Crea una factura en Ventas.",
+    input_schema: {
+      type: "object",
+      properties: {
+        number: { type: "string", description: "Número de factura." },
+        total: { type: "number" },
+      },
+      required: ["number"],
+    },
+  },
 ];
 
 type Ctx = { orgId: string };
@@ -173,6 +216,51 @@ export async function runTool(
         take: 25,
       });
       return { count: rooms.length, rooms };
+    }
+
+    case "list_deals": {
+      const deals = await prisma.deal.findMany({
+        where: { orgId: ctx.orgId },
+        select: { id: true, title: true, amount: true, stage: true },
+        take: 25,
+        orderBy: { createdAt: "desc" },
+      });
+      return { count: deals.length, deals };
+    }
+
+    case "create_campaign": {
+      const campaign = await prisma.campaign.create({
+        data: {
+          name: String(input.name),
+          channel: (input.channel as string) ?? "email",
+          budget: typeof input.budget === "number" ? input.budget : 0,
+          orgId: ctx.orgId,
+        },
+      });
+      return { created: true, campaign: { id: campaign.id, name: campaign.name } };
+    }
+
+    case "create_employee": {
+      const employee = await prisma.employee.create({
+        data: {
+          fullName: String(input.fullName),
+          position: input.position ? String(input.position) : null,
+          email: input.email ? String(input.email) : null,
+          orgId: ctx.orgId,
+        },
+      });
+      return { created: true, employee: { id: employee.id, name: employee.fullName } };
+    }
+
+    case "create_invoice": {
+      const invoice = await prisma.invoice.create({
+        data: {
+          number: String(input.number),
+          total: typeof input.total === "number" ? input.total : 0,
+          orgId: ctx.orgId,
+        },
+      });
+      return { created: true, invoice: { id: invoice.id, number: invoice.number } };
     }
 
     default:

@@ -73,12 +73,19 @@ prisma/
 └── seed.ts                 # datos de ejemplo
 ```
 
-## Roadmap
+## Estado de las fases
 
-Ver [`PROMPT.md`](./PROMPT.md) §7. La Fase 0 (este repo) entrega el dashboard con todos los
-módulos navegables, el modelo de datos del núcleo y el asistente JARVIS funcionando de
-extremo a extremo. Las siguientes fases incorporan el CRUD completo módulo a módulo, las
-automatizaciones y las integraciones externas (Slack, ClickUp, Google, etc.).
+Todas las fases del roadmap de [`PROMPT.md`](./PROMPT.md) §7 están implementadas de forma
+funcional con **CRUD real persistido** (Next.js Server Actions + Prisma):
+
+- **Fase 0 — Scaffold:** dashboard, navegación, esquema del núcleo y asistente JARVIS. ✅
+- **Fase 1 — Tareas + CRM + Chat:** Kanban con cambio de estado, contactos/empresas, canales y mensajes. ✅
+- **Fase 2 — Ventas, Marketing, RRHH, Finanzas, Contabilidad, Operaciones:** pipeline de negocios, productos, facturas, campañas, empleados/ausencias, plan de cuentas, transacciones, proveedores y procesos. ✅
+- **Fase 3 — Coworking + Automatizaciones:** ubicaciones/salas/reservas y workflows (crear, activar, ejecutar). ✅
+- **Fase 4 — Administración:** organización, miembros y roles, e integraciones (Slack, ClickUp, Google, Microsoft, Canva). ✅
+
+> Las integraciones externas exponen el flujo de conexión; el intercambio OAuth real con cada
+> proveedor se completa configurando las credenciales en `.env`.
 
 ## Despliegue
 
