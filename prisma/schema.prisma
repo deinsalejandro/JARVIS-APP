@@ -1,0 +1,404 @@
+// Esquema de datos de la plataforma JARVIS.
+// Provider SQLite para desarrollo; cambiar a postgresql en producción.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ===================== Núcleo / Multi-tenant =====================
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  plan      String   @default("free") // free | pro | enterprise
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  workspaces  Workspace[]
+  contacts    Contact[]
+  companies   Company[]
+  pipelines   Pipeline[]
+  deals       Deal[]
+  products    Product[]
+  invoices    Invoice[]
+  campaigns   Campaign[]
+  departments Department[]
+  employees   Employee[]
+  timeOff     TimeOff[]
+  accounts    LedgerAccount[]
+  transactions Transaction[]
+  locations   Location[]
+  workflows   Workflow[]
+  threads     AssistantThread[]
+  suppliers   Supplier[]
+  processes   Process[]
+  integrations Integration[]
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  avatarUrl String?
+  createdAt DateTime @default(now())
+
+  memberships Membership[]
+}
+
+model Membership {
+  id    String @id @default(cuid())
+  role  String @default("member") // owner | admin | manager | member | guest
+
+  orgId  String
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  userId String
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([orgId, userId])
+}
+
+// ===================== Tareas y proyectos =====================
+
+model Workspace {
+  id    String @id @default(cuid())
+  name  String
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  spaces   Space[]
+  channels Channel[]
+}
+
+model Space {
+  id          String @id @default(cuid())
+  name        String
+  color       String @default("#3563ff")
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  lists TaskList[]
+}
+
+model TaskList {
+  id      String @id @default(cuid())
+  name    String
+  spaceId String
+  space   Space  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+
+  tasks Task[]
+}
+
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  status      String    @default("todo") // todo | in_progress | review | done
+  priority    String    @default("normal") // low | normal | high | urgent
+  dueDate     DateTime?
+  assigneeId  String?
+  listId      String
+  list        TaskList  @relation(fields: [listId], references: [id], onDelete: Cascade)
+  parentId    String?
+  parent      Task?     @relation("Subtasks", fields: [parentId], references: [id])
+  subtasks    Task[]    @relation("Subtasks")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// ===================== Comunicación (Chat) =====================
+
+model Channel {
+  id          String @id @default(cuid())
+  name        String
+  isPrivate   Boolean @default(false)
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  messages Message[]
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  body      String
+  authorId  String?
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+// ===================== CRM =====================
+
+model Contact {
+  id        String   @id @default(cuid())
+  firstName String
+  lastName  String?
+  email     String?
+  phone     String?
+  title     String?
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  companyId String?
+  company   Company?     @relation(fields: [companyId], references: [id])
+  deals     Deal[]
+  createdAt DateTime     @default(now())
+}
+
+model Company {
+  id       String   @id @default(cuid())
+  name     String
+  domain   String?
+  industry String?
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  contacts Contact[]
+  deals    Deal[]
+}
+
+model Pipeline {
+  id     String @id @default(cuid())
+  name   String
+  stages String // JSON: ["Prospecto","Calificado","Propuesta","Cierre"]
+  orgId  String
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  deals  Deal[]
+}
+
+model Deal {
+  id         String   @id @default(cuid())
+  title      String
+  amount     Float    @default(0)
+  stage      String   @default("Prospecto")
+  status     String   @default("open") // open | won | lost
+  orgId      String
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  pipelineId String?
+  pipeline   Pipeline?    @relation(fields: [pipelineId], references: [id])
+  contactId  String?
+  contact    Contact?     @relation(fields: [contactId], references: [id])
+  companyId  String?
+  company    Company?     @relation(fields: [companyId], references: [id])
+  createdAt  DateTime     @default(now())
+}
+
+// ===================== Ventas =====================
+
+model Product {
+  id       String @id @default(cuid())
+  name     String
+  sku      String?
+  price    Float  @default(0)
+  currency String @default("USD")
+  orgId    String
+  org      Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id        String   @id @default(cuid())
+  number    String
+  total     Float    @default(0)
+  status    String   @default("draft") // draft | sent | paid | overdue
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+// ===================== Marketing =====================
+
+model Campaign {
+  id        String   @id @default(cuid())
+  name      String
+  channel   String   @default("email") // email | ads | social | event
+  status    String   @default("draft")
+  budget    Float    @default(0)
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+// ===================== Recursos Humanos =====================
+
+model Department {
+  id        String     @id @default(cuid())
+  name      String
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  employees Employee[]
+}
+
+model Employee {
+  id           String   @id @default(cuid())
+  fullName     String
+  email        String?
+  position     String?
+  status       String   @default("active") // active | onboarding | inactive
+  orgId        String
+  org          Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  departmentId String?
+  department   Department?  @relation(fields: [departmentId], references: [id])
+  timeOff      TimeOff[]
+}
+
+model TimeOff {
+  id         String   @id @default(cuid())
+  type       String   @default("vacation") // vacation | sick | personal
+  startDate  DateTime
+  endDate    DateTime
+  status     String   @default("pending") // pending | approved | rejected
+  orgId      String
+  org        Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee     @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+}
+
+// ===================== Finanzas / Contabilidad =====================
+
+model LedgerAccount {
+  id        String   @id @default(cuid())
+  code      String
+  name      String
+  type      String   @default("asset") // asset | liability | equity | income | expense
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  date      DateTime @default(now())
+  amount    Float
+  kind      String   @default("debit") // debit | credit
+  memo      String?
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  accountId String
+  account   LedgerAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+// ===================== Coworking / Oficinas =====================
+
+model Location {
+  id    String @id @default(cuid())
+  name  String
+  city  String?
+  orgId String
+  org   Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  rooms Room[]
+  desks Desk[]
+}
+
+model Room {
+  id         String @id @default(cuid())
+  name       String
+  capacity   Int    @default(4)
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  bookings   Booking[]
+}
+
+model Desk {
+  id         String @id @default(cuid())
+  label      String
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  bookings   Booking[]
+}
+
+model Booking {
+  id        String   @id @default(cuid())
+  startTime DateTime
+  endTime   DateTime
+  userId    String?
+  roomId    String?
+  room      Room?    @relation(fields: [roomId], references: [id])
+  deskId    String?
+  desk      Desk?    @relation(fields: [deskId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+// ===================== Automatizaciones (Workflows) =====================
+
+model Workflow {
+  id        String   @id @default(cuid())
+  name      String
+  trigger   String   // JSON: { type, module, event }
+  actions   String   // JSON: [{ type, params }]
+  enabled   Boolean  @default(true)
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  runs      AutomationRun[]
+  createdAt DateTime @default(now())
+}
+
+model AutomationRun {
+  id         String   @id @default(cuid())
+  status     String   @default("success") // success | failed
+  log        String?
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+}
+
+// ===================== Operaciones =====================
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  contact   String?
+  email     String?
+  category  String?
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Process {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  status      String   @default("active") // active | draft | archived
+  owner       String?
+  orgId       String
+  org         Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+}
+
+// ===================== Integraciones / Administración =====================
+
+model Integration {
+  id        String   @id @default(cuid())
+  provider  String   // slack | clickup | google | microsoft | canva
+  status    String   @default("disconnected") // connected | disconnected
+  config    String?  // JSON con metadatos no sensibles
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @updatedAt
+
+  @@unique([orgId, provider])
+}
+
+// ===================== Asistente JARVIS =====================
+
+model AssistantThread {
+  id        String   @id @default(cuid())
+  title     String   @default("Nueva conversación")
+  orgId     String
+  org       Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  messages  AssistantMessage[]
+  createdAt DateTime @default(now())
+}
+
+model AssistantMessage {
+  id        String   @id @default(cuid())
+  role      String   // user | assistant
+  content   String   // texto del mensaje
+  threadId  String
+  thread    AssistantThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
